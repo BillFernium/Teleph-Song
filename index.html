@@ -176,13 +176,16 @@ const A={
   let u=((x.sources[fuente]||{}).url||'').trim(), m;
   A.datos();
   if(!u)return A.error('Esta pista no tiene enlace.');
+  // "web:" delante del enlace = mostrar la página dentro de un marco
+  const web=/^web:https:\/\//i.test(u);if(web)u=u.slice(4);
   if(/^http:\/\//i.test(u))return A.error('El enlace empieza con http:// y el navegador lo bloquea. Debe ser https://');
   // Plataformas que solo se pueden mostrar en un marco
   let em='';
-  if(m=u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/))([\w-]{11})/))em='https://www.youtube.com/embed/'+m[1]+'?autoplay=1';
+  if(web)em=u;
+  else if(m=u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/))([\w-]{11})/))em='https://www.youtube.com/embed/'+m[1]+'?autoplay=1';
   else if(m=u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]+)/))em='https://drive.google.com/file/d/'+m[1]+'/preview';
   else if(m=u.match(/archive\.org\/details\/([^/?#]+)\/?$/))em='https://archive.org/embed/'+m[1];
-  if(em){marco=true;$('marco').innerHTML=`<iframe src="${esc(em)}" allow="autoplay; encrypted-media" title="Reproductor externo"></iframe>`;A.abrir();A.estado();return aviso('Reproductor externo: usa sus controles. Al terminar, pulsa ⏭.')}
+  if(em){marco=true;$('marco').innerHTML=`<iframe src="${esc(em)}" ${web?'sandbox="allow-scripts allow-same-origin allow-presentation"':''} allow="autoplay; encrypted-media" title="Reproductor externo"></iframe>`;A.abrir();A.estado();return aviso('Reproductor externo: usa sus controles. Al terminar, pulsa ⏭.')}
   if(/dropbox\.com/.test(u))u=u.replace(/([?&])dl=[01]/,'$1raw=1');
   const arrancar=()=>{if(auto)au.play().catch(e=>{if(mio===turno&&e.name==='NotAllowedError')aviso('Pulsa ▶ para empezar')})};
   au.onloadedmetadata=()=>{if(pos&&!x.live)au.currentTime=pos;au.playbackRate=x.live?1:+$('vel').value};
@@ -221,7 +224,7 @@ const A={
  velocidad(v){au.playbackRate=+v},
  temporizador(v){clearTimeout(reloj);finPista=v==='fin';if(+v)reloj=setTimeout(()=>{au.pause();if(marco)$('marco').innerHTML='';$('tim').value='0'},v*60000)},
  fav(k){if(!k)return;favs=favs.includes(k)?favs.filter(x=>x!==k):[k,...favs];poner('favs',favs);A.pintar();A.estado()},
- externo(){const x=items[A.actual()];if(!x)return;const u=(x.sources[fuente]||x.sources[0]||{}).url||'';if(!/^https?:\/\//i.test(u))return;tg&&tg.initData?tg.openLink(u):window.open(u,'_blank','noopener')},
+ externo(){const x=items[A.actual()];if(!x)return;const u=(x.sources[fuente]||x.sources[0]||{}).url||'';if(!/^(web:)?https?:\/\//i.test(u))return;tg&&tg.initData?tg.openLink(u.replace(/^web:/,'')):window.open(u.replace(/^web:/,''),'_blank','noopener')},
  async instalar(){if(instalarEv){instalarEv.prompt();instalarEv=null}else aviso('iPhone: Safari > Compartir > Añadir a pantalla de inicio. Android o PC: menú del navegador > Instalar app.')},
 
  // ---------- Arranque ----------

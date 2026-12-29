@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><title>Panel de música</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
+<style>
+body{margin:0;background:#161a2b;color:#eceff8;font:16px Georgia,serif;padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;background:#1e2338;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;z-index:2}
+main{max-width:800px;margin:auto;padding:12px}
+input,select,textarea,button{font:inherit;color:#eceff8;background:#2a3050;border:0;border-radius:8px;padding:10px;min-height:44px;box-sizing:border-box}
+input:not([type=checkbox]),textarea{width:100%;margin:4px 0}textarea{min-height:140px}
+button{cursor:pointer;margin:2px}.on{background:#7fd0c4;color:#161a2b}
+.caja{border-bottom:1px solid #2a3050;padding:10px 0;overflow-wrap:anywhere}
+.dos{display:flex;gap:8px}small{color:#99a1bf}audio{width:100%}iframe{width:100%;height:220px;border:0}
+</style></head><body>
+<header><button class="on" onclick="P.guardar()">Guardar cambios</button> <span id="est">Sin conectar</span><div id="tabs"></div></header>
+<main>
+<section id="con"><h2>Conectar con GitHub</h2>
+<input id="usr" placeholder="Usuario de GitHub"><input id="repo" placeholder="Nombre del repositorio"><input id="rama" value="main" placeholder="Rama"><input id="tok" type="password" placeholder="Token fine-grained (Contents: Read and write)">
+<button class="on" onclick="P.conectar()">Conectar</button></section>
+<div id="panel" hidden>
+<section id="albumes"><input id="bus" placeholder="Buscar por título, artista o año" oninput="P.filtrar()"><div id="gens"></div><div id="lal"></div></section>
+<section id="crear"><div id="nuevo"></div><button class="on" onclick="P.publicar()">Publicar y guardar</button><button onclick="P.descartar()">Descartar borrador</button></section>
+<section id="radio"><div id="lra"></div><h3 id="rtit">Nueva estación</h3>
+<input id="rn" placeholder="Nombre"><input id="rl" placeholder="Logo (enlace)"><input id="rg" placeholder="Género"><input id="rp" placeholder="País"><input id="rd" placeholder="Descripción">
+<textarea id="rf" placeholder="Una fuente por línea: Nombre opcional | enlace"></textarea><button class="on" onclick="P.estacion()">Guardar estación</button><button onclick="P.editRadio()">Limpiar</button>
+<h3>Importar lista M3U/M3U8</h3><textarea id="rm" placeholder="Pega aquí el TEXTO de la lista"></textarea><button onclick="P.previa()">Ver vista previa</button><div id="pre"></div></section>
+<section id="listas"><input id="ln" placeholder="Nombre de la nueva lista"><button onclick="P.nuevaLista()">Crear lista</button><div id="lli"></div></section>
+<section id="general"><input id="gt" placeholder="Título de la app" onchange="P.tituloApp(this.value)"><button onclick="P.salir()">Desconectar</button></section>
+<section id="probar"><p>Pega cualquier enlace y comprueba si suena.</p><input id="pu" placeholder="https://…"><button class="on" onclick="P.probar()">Probar enlace</button><button onclick="P.pagina()">Ver como página web</button><p id="pres"></p><audio id="pa" controls></audio><div id="pm"></div></section>
+</div></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const arg=v=>esc(JSON.stringify(v));
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const val=id=>$(id).value.trim();
+const boton=(txt,accion,cls='')=>`<button class="${cls}" onclick="P.${accion}">${txt}</button>`;
+let D, sha, cfg, sucio=false, genero='', abierto=null, radioId=null, listaId=null, previa=[], hls, espera;
+try{cfg=JSON.parse(localStorage.getItem('mr_panel'))}catch(e){}
+
+// Formulario de álbum (sirve para crear y editar; p = prefijo)
+const formAlbum=(p,a={})=>`<div class="dos"><input id="${p}t" placeholder="Título" value="${esc(a.title)}"><input id="${p}y" inputmode="numeric" maxlength="4" placeholder="Año (obligatorio)" value="${esc(a.year)}"></div>
+<input id="${p}a" placeholder="Artista (obligatorio)" value="${esc(a.artist)}"><input id="${p}c" placeholder="Portada (enlace)" value="${esc(a.cover)}"><input id="${p}g" placeholder="Género" value="${esc(a.genre)}"><input id="${p}d" placeholder="Descripción" value="${esc(a.desc)}">
+<small>Una pista por línea: Título | enlace | artista opcional | enlace alternativo opcional. El orden de las líneas es el número de pista.</small>
+<textarea id="${p}p">${esc((a.tracks||[]).map(t=>[t.title,(t.sources[0]||{}).url,t.artist||'',...t.sources.slice(1).map(s=>s.url)].join(' | ')).join('\n'))}</textarea>
+<details><summary>Generar o importar pistas</summary><input id="${p}pat" placeholder="Enlace con {n}, {nn} o {nnn}"><div class="dos"><input id="${p}de" type="number" placeholder="Desde"><input id="${p}ha" type="number" placeholder="Hasta"></div>${boton('Generar pistas por patrón',`patron('${p}')`)}
+<textarea id="${p}m" placeholder="Texto de una lista M3U"></textarea>${boton('Importar lista M3U',`importar('${p}')`)}</details>`;
+
+function m3u(txt){
+ const r=[];let inf={};
+ for(let l of txt.split(/\r?\n/)){
+  l=l.trim();
+  if(l.startsWith('#EXTINF'))inf={nombre:l.replace(/^#EXTINF:(?:[^,"]|"[^"]*")*,?/,''),logo:(l.match(/tvg-logo="([^"]*)"/)||[])[1],grupo:(l.match(/group-title="([^"]*)"/)||[])[1]};
+  else if(l&&!l.startsWith('#')){r.push({...inf,url:l});inf={}}
+ }
+ return r;
+}
+// Lee el formulario y devuelve el álbum, o null si algo falta
+function leerAlbum(p,viejo={}){
+ const y=+val(p+'y'), max=new Date().getFullYear()+1;
+ if(!val(p+'t')||!val(p+'a'))return alert('El título y el artista son obligatorios.'),null;
+ if(!/^\d{4}$/.test(val(p+'y'))||y<1900||y>max)return alert(`El año es obligatorio: 4 dígitos, entre 1900 y ${max}.`),null;
+ const libres=[...(viejo.tracks||[])], tracks=[];
+ for(const [i,linea] of val(p+'p').split('\n').filter(l=>l.trim()).entries()){
+  const [t,u,art,...alt]=linea.split('|').map(x=>x.trim());
+  if(!t||!u)return alert(`Pista ${i+1}: falta el título o el enlace (sepáralos con |).`),null;
+  // Conservar el id para no romper listas ni favoritos
+  let j=libres.findIndex(x=>(x.sources[0]||{}).url===u);if(j<0)j=libres.findIndex(x=>x.title===t);
+  const ant=j<0?null:libres.splice(j,1)[0];
+  tracks.push({id:ant?ant.id:uid(),n:i+1,title:t,...(art?{artist:art}:{}),sources:[u,...alt.filter(Boolean)].map((url,k)=>({label:k?'Alternativa '+k:'Principal',url}))});
+ }
+ if(libres.length&&!confirm(`Se borrarán ${libres.length} pista(s). ¿Continuar?`))return null;
+ return {id:viejo.id||uid(),title:val(p+'t'),artist:val(p+'a'),year:y,cover:val(p+'c'),genre:val(p+'g'),desc:val(p+'d'),added:viejo.added||Date.now(),updated:Date.now(),tracks};
+}
+// Quitar de las listas lo que ya no existe
+function limpiarListas(){
+ D.playlists.forEach(l=>l.items=l.items.filter(i=>i.type==='station'?D.stations.some(s=>s.id===i.stationId):D.albums.some(a=>a.id===i.albumId&&a.tracks.some(t=>t.id===i.trackId))));
+}
+const nombreItem=i=>{if(i.type==='station')return '📻 '+(D.stations.find(s=>s.id===i.stationId)||{}).name;const a=D.albums.find(x=>x.id===i.albumId);return a.tracks.find(t=>t.id===i.trackId).title+' · '+a.title};
+
+async function api(ruta,op={}){
+ const r=await fetch(`https://api.github.com/repos/${cfg.usr}/${cfg.repo}/${ruta}`,{cache:'no-store',...op,headers:{Authorization:'Bearer '+cfg.tok,Accept:'application/vnd.github+json'}});
+ if(!r.ok)throw Error({401:'401: el token está mal o venció.',403:'403: el token no tiene permiso Contents: Read and write.',404:'404: revisa usuario, repositorio, rama y que data.json exista.',409:'409: data.json cambió en otro lado. Recarga la página y repite el cambio.'}[r.status]||'Error de GitHub '+r.status);
+ return r.json();
+}
+
+const P={
+ estado(t){$('est').textContent=t},
+ cambio(){sucio=true;P.estado('Cambios sin guardar')},
+ async conectar(){
+  if($('usr').value)cfg={usr:val('usr'),repo:val('repo'),rama:val('rama')||'main',tok:val('tok')};
+  try{
+   P.estado('Conectando…');
+   const f=await api('contents/data.json?ref='+encodeURIComponent(cfg.rama));
+   const b64=f.content||(await api('git/blobs/'+f.sha)).content;
+   D=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g,'')),c=>c.charCodeAt(0))));
+   sha=f.sha;D.settings=D.settings||{};['albums','stations','playlists'].forEach(k=>D[k]=D[k]||[]);
+   localStorage.setItem('mr_panel',JSON.stringify(cfg));
+   $('con').hidden=true;$('panel').hidden=false;$('gt').value=D.settings.title||'';
+   $('nuevo').innerHTML=formAlbum('n');P.albumes();P.radios();P.listas();P.tab('albumes');P.estado('Conectado');
+  }catch(e){P.estado(e.message)}
+ },
+ async guardar(){
+  if(!D)return;
+  P.estado('Guardando…');
+  try{
+   const texto=JSON.stringify(D,null,1), bytes=new TextEncoder().encode(texto);
+   let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));
+   const r=await api('contents/data.json',{method:'PUT',body:JSON.stringify({message:'Actualizar biblioteca',content:btoa(bin),sha,branch:cfg.rama})});
+   sha=r.content.sha;sucio=texto!==JSON.stringify(D,null,1);
+   P.estado(sucio?'Cambios sin guardar':'Guardado. La web se actualiza en 1-2 minutos');
+  }catch(e){P.estado(e.message)}
+ },
+ salir(){if(sucio&&!confirm('Hay cambios sin guardar. ¿Desconectar?'))return;localStorage.removeItem('mr_panel');sucio=false;location.reload()},
+ tab(n){
+  const t={albumes:'Álbumes',crear:'Crear álbum',radio:'Radio',listas:'Listas',general:'General',probar:'Probar enlace'};
+  for(const k in t)$(k).hidden=k!==n;
+  $('tabs').innerHTML=Object.keys(t).map(k=>boton(t[k],`tab('${k}')`,k===n?'on':'')).join('');
+  if(n==='listas')P.listas();
+ },
+ tituloApp(v){D.settings.title=v.trim();P.cambio()},
+
+ // ---------- Álbumes ----------
+ albumes(){
+  $('lal').innerHTML=[...D.albums].sort((a,b)=>a.title.localeCompare(b.title,'es')).map(a=>`<div class="caja" data-g="${esc(a.genre)}" data-q="${esc(norm(a.title+' '+a.artist+' '+a.year))}">${esc(a.title)} (${esc(a.year)}) <small>${esc(a.artist)}</small><br>
+   ${boton(abierto===a.id?'Cerrar':'Editar',`editar(${arg(a.id)})`)}${boton('Borrar',`borrar(${arg(a.id)})`)}${abierto===a.id?formAlbum('e',a)+boton('Aplicar cambios',`aplicar(${arg(a.id)})`,'on'):''}</div>`).join('');
+  $('gens').innerHTML=['',...new Set(D.albums.map(a=>a.genre).filter(Boolean))].map(g=>boton(esc(g||'Todos'),`genero(${arg(g)})`,g===genero?'on':'')).join('');
+  P.filtrar();
+ },
+ filtrar(){const q=norm($('bus').value);for(const c of $('lal').children)c.hidden=!c.dataset.q.includes(q)||(!!genero&&c.dataset.g!==genero)},
+ genero(g){genero=g;P.marcar();P.filtrar()},
+ marcar(){for(const b of $('gens').children)b.className=b.textContent===(genero||'Todos')?'on':''},
+ editar(id){abierto=abierto===id?null:id;P.albumes()},
+ aplicar(id){const i=D.albums.findIndex(a=>a.id===id), a=leerAlbum('e',D.albums[i]);if(!a)return;D.albums[i]=a;abierto=null;limpiarListas();P.cambio();P.albumes()},
+ borrar(id){if(!confirm('¿Borrar este álbum y sus pistas?'))return;D.albums=D.albums.filter(a=>a.id!==id);limpiarListas();P.cambio();P.albumes()},
+ patron(p){
+  const u=val(p+'pat'), de=+val(p+'de'), ha=+val(p+'ha'), r=[];
+  if(!/\{n{1,3}\}/.test(u)||!val(p+'de')||!val(p+'ha')||ha<de||ha-de>500)return alert('Escribe un enlace con {n}, {nn} o {nnn} y un rango válido.');
+  for(let i=de;i<=ha;i++)r.push(`Track ${r.length+1} | ${u.replace(/\{(n{1,3})\}/g,(m,x)=>String(i).padStart(x.length,'0'))}`);
+  P.agregar(p,r);
+ },
+ importar(p){P.agregar(p,m3u($(p+'m').value).map((x,i)=>`${(x.nombre||'Track '+(i+1)).replace(/\|/g,'-')} | ${x.url}`))},
+ agregar(p,l){$(p+'p').value=[val(p+'p'),...l].filter(Boolean).join('\n')},
+ publicar(){const a=leerAlbum('n');if(!a)return;D.albums.push(a);P.cambio();P.descartar(true);P.albumes();P.guardar()},
+ descartar(sinPreguntar){if(sinPreguntar||confirm('¿Descartar el borrador?'))$('nuevo').innerHTML=formAlbum('n')},
+
+ // ---------- Radio ----------
+ radios(){$('lra').innerHTML=D.stations.map(s=>`<div class="caja">${esc(s.name)} <small>${esc(s.genre)} ${esc(s.country)}</small><br>${boton('Editar',`editRadio(${arg(s.id)})`)}${boton('Borrar',`borrarRadio(${arg(s.id)})`)}</div>`).join('')},
+ editRadio(id){
+  const s=D.stations.find(x=>x.id===id)||{};radioId=s.id||null;$('rtit').textContent=radioId?'Editar estación':'Nueva estación';
+  $('rn').value=s.name||'';$('rl').value=s.logo||'';$('rg').value=s.genre||'';$('rp').value=s.country||'';$('rd').value=s.desc||'';
+  $('rf').value=(s.sources||[]).map(f=>(f.label?f.label+' | ':'')+f.url).join('\n');
+  if(id)$('rtit').scrollIntoView();
+ },
+ estacion(){
+  const sources=val('rf').split('\n').filter(l=>l.trim()).map(l=>{const x=l.split('|').map(v=>v.trim()), url=x.pop();return{label:x.join(' '),url}});
+  if(!val('rn')||!sources.length||sources.some(s=>!s.url))return alert('Pon el nombre y al menos un enlace.');
+  const ant=D.stations.find(s=>s.id===radioId), s={id:ant?ant.id:uid(),name:val('rn'),logo:val('rl'),genre:val('rg'),country:val('rp'),desc:val('rd'),added:ant?ant.added:Date.now(),updated:Date.now(),sources};
+  ant?Object.assign(ant,s):D.stations.push(s);P.cambio();P.editRadio();P.radios();
+ },
+ borrarRadio(id){if(!confirm('¿Borrar esta estación?'))return;D.stations=D.stations.filter(s=>s.id!==id);limpiarListas();P.cambio();P.radios()},
+ previa(){previa=m3u($('rm').value);$('pre').innerHTML=previa.length?previa.map((x,i)=>`<div class="caja"><label><input type="checkbox" value="${i}" checked> ${esc(x.nombre||x.url)} <small>${esc(x.grupo)}</small></label></div>`).join('')+boton('Importar marcadas','agregarRadios()','on'):'No encontré enlaces en ese texto.'},
+ agregarRadios(){
+  for(const c of $('pre').querySelectorAll('input:checked')){const x=previa[c.value];D.stations.push({id:uid(),name:x.nombre||'Estación',logo:x.logo||'',genre:x.grupo||'',country:'',desc:'',added:Date.now(),updated:Date.now(),sources:[{label:'',url:x.url}]})}
+  $('pre').innerHTML='';$('rm').value='';P.cambio();P.radios();
+ },
+
+ // ---------- Listas ----------
+ nuevaLista(){if(!val('ln'))return;const l={id:uid(),name:val('ln'),cover:'',desc:'',updated:Date.now(),items:[]};D.playlists.push(l);listaId=l.id;$('ln').value='';P.cambio();P.listas()},
+ lista(){return D.playlists.find(l=>l.id===listaId)},
+ verLista(id){listaId=listaId===id?null:id;P.listas()},
+ listas(){
+  $('lli').innerHTML=D.playlists.map(l=>`<div class="caja">${esc(l.name)} <small>${l.items.length} elementos</small><br>${boton(l.id===listaId?'Cerrar':'Editar',`verLista(${arg(l.id)})`)}${boton('Borrar',`borrarLista(${arg(l.id)})`)}
+  ${l.id!==listaId?'':`<input value="${esc(l.name)}" placeholder="Nombre" onchange="P.dato('name',this.value)"><input value="${esc(l.cover)}" placeholder="Portada (enlace)" onchange="P.dato('cover',this.value)"><input value="${esc(l.desc)}" placeholder="Descripción" onchange="P.dato('desc',this.value)">
+  ${l.items.map((x,i)=>`<div class="caja">${esc(nombreItem(x))} ${boton('↑',`mover(${i},-1)`)}${boton('↓',`mover(${i},1)`)}${boton('✕',`quitar(${i})`)}</div>`).join('')}
+  <input id="bq" placeholder="Buscar pista por título, artista o álbum, o estación" oninput="P.buscar(this.value)"><div id="res"></div>`}</div>`).join('');
+ },
+ dato(k,v){if(k==='name'&&!v.trim())return;P.lista()[k]=v.trim();P.tocado()},
+ tocado(){P.lista().updated=Date.now();P.cambio();const q=$('bq')?$('bq').value:'';P.listas();if(q&&$('bq')){$('bq').value=q;P.buscar(q)}},
+ buscar(t){
+  const q=norm(t), r=[];
+  D.albums.forEach(a=>a.tracks.forEach(x=>{if(norm([x.title,x.artist||a.artist,a.title].join(' ')).includes(q))r.push({type:'track',albumId:a.id,trackId:x.id})}));
+  D.stations.forEach(s=>{if(norm(s.name).includes(q))r.push({type:'station',stationId:s.id})});
+  $('res').innerHTML=q?r.slice(0,30).map(i=>boton('+ '+esc(nombreItem(i)),`poner(${arg(i)})`)).join(''):'';
+ },
+ poner(i){P.lista().items.push(i);P.tocado()},
+ mover(i,d){const l=P.lista().items, j=i+d;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];P.tocado()},
+ quitar(i){if(!confirm('¿Quitar de la lista?'))return;P.lista().items.splice(i,1);P.tocado()},
+ borrarLista(id){if(!confirm('¿Borrar esta lista?'))return;D.playlists=D.playlists.filter(l=>l.id!==id);P.cambio();P.listas()},
+
+ // ---------- Probador de enlaces ----------
+ apagar(){clearTimeout(espera);if(hls){hls.destroy();hls=null}const a=$('pa');a.onerror=a.oncanplay=null;a.pause();a.removeAttribute('src');a.load();$('pm').innerHTML=''},
+ probar(){
+  let u=val('pu').replace(/^web:/,'');P.apagar();
+  const di=t=>{clearTimeout(espera);$('pres').textContent=t};
+  if(!/^https:\/\//i.test(u))return di('El enlace debe empezar con https://');
+  if(/youtube\.com|youtu\.be|drive\.google\.com|archive\.org\/details\//.test(u))return di('La app lo abre en un reproductor incrustado. Compruébalo en la app después de publicarlo.');
+  u=u.replace(/(dropbox\.com.*[?&])dl=[01]/,'$1raw=1');
+  const a=$('pa'), mal=()=>di('No suena como audio. Prueba "Ver como página web".');
+  a.oncanplay=()=>di('Funciona: se puede reproducir como audio. Pulsa ▶ para oírlo.');a.onerror=mal;
+  di('Probando…');espera=setTimeout(mal,15000);
+  if(/\.m3u8($|\?)/i.test(u)&&window.Hls&&Hls.isSupported()){hls=new Hls();hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)mal()});hls.loadSource(u);hls.attachMedia(a)}else a.src=u;
+ },
+ pagina(){
+  const u=val('pu').replace(/^web:/,'');P.apagar();
+  if(!/^https:\/\//i.test(u))return $('pres').textContent='El enlace debe empezar con https://';
+  $('pm').innerHTML=`<iframe src="${esc(u)}" sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; encrypted-media"></iframe>`;
+  $('pres').textContent='Si ves un reproductor y suena, guárdalo escribiendo web: delante del enlace. Si queda en blanco, ese sitio no permite incrustarlo.';
+ }
+};
+window.addEventListener('beforeunload',e=>{if(sucio){e.preventDefault();e.returnValue=''}});
+if(cfg)P.conectar();
+</script>
+</body></html>
