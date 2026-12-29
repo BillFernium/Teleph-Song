@@ -46,6 +46,8 @@ const formAlbum=(p,a={})=>`<div class="dos"><select id="${p}fu" aria-label="Cóm
 <div class="dos"><input id="${p}t" placeholder="Título" value="${esc(a.title)}"><input id="${p}y" inputmode="numeric" maxlength="4" placeholder="Año (obligatorio)" value="${esc(a.year)}"></div>
 <input id="${p}a" placeholder="Artista (obligatorio)" value="${esc(a.artist)}"><input id="${p}c" placeholder="Portada (enlace)" value="${esc(a.cover)}"><input id="${p}g" placeholder="Género" value="${esc(a.genre)}"><input id="${p}d" placeholder="Descripción" value="${esc(a.desc)}">
 <small>Pega un enlace por línea: el número y el título se ponen solos. Si quieres otro título: Título | enlace | artista opcional | enlace alternativo opcional.</small>
+<select onchange="P.modo('${p}',this.value)" aria-label="Cómo agregar las pistas"><option value="">Manual: un enlace por canción</option><option value="c">Carpeta: leer su contenido</option></select>
+<div id="${p}car" hidden><input id="${p}url" placeholder="Enlace de la carpeta"><button onclick="P.carpeta('${p}')">Leer carpeta</button><textarea id="${p}txt" placeholder="Solo si falla: pega aquí el contenido que te pida el mensaje, y pulsa Leer carpeta"></textarea><small id="${p}cav"></small></div>
 <textarea id="${p}p">${esc((a.tracks||[]).map(t=>[t.title,(t.sources[0]||{}).url,t.artist||'',...t.sources.slice(1).map(s=>s.url)].join(' | ')).join('\n'))}</textarea>
 <details><summary>Generar o importar pistas</summary><input id="${p}pat" placeholder="Enlace con {n}, {nn} o {nnn}"><div class="dos"><input id="${p}de" type="number" placeholder="Desde"><input id="${p}ha" type="number" placeholder="Hasta"></div>${boton('Generar pistas por patrón',`patron('${p}')`)}
 <textarea id="${p}m" placeholder="Texto de una lista M3U"></textarea>${boton('Importar lista M3U',`importar('${p}')`)}</details>`;
@@ -131,7 +133,49 @@ async function deAudioDB(txt){
  return {t:x.strAlbum,a:x.strArtist,y:x.intYearReleased,g:x.strGenre,d:x.strDescriptionES||x.strDescription||x.strDescriptionEN||'',c:x.strAlbumThumb,pistas:t.map(z=>z.strTrack)};
 }
 
+const AUDIO=/\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|weba)$/i;
+// Saca los archivos de audio de una respuesta JSON, una página de carpeta o un texto con enlaces
+function sacarAudios(txt,base){
+ let r=[];
+ try{
+  const d=JSON.parse(txt);
+  if(d.Files)r=d.Files.map(f=>({n:f.Name,u:f.StreamingLink}));                    // OpenDrive
+  else if(d.files&&d.metadata)r=d.files.map(f=>({n:f.name,u:'https://archive.org/download/'+encodeURIComponent(d.metadata.identifier)+'/'+f.name.split('/').map(encodeURIComponent).join('/')})); // Archive.org
+ }catch(e){
+  const html=/<a\s/i.test(txt);
+  const enlaces=html?[...new DOMParser().parseFromString(txt,'text/html').querySelectorAll('a[href]')].map(a=>a.getAttribute('href')):txt.match(/https:\/\/[^\s"'<>|]+/g)||[];
+  for(const h of enlaces)try{const u=new URL(h,base||undefined).href;let n=u.split(/[?#]/)[0].split('/').pop();try{n=decodeURIComponent(n)}catch(e){}r.push({n,u})}catch(e){}
+ }
+ // Ordenar por nombre (1, 2, 10) y juntar formatos repetidos como alternativas
+ const grupos=new Map();
+ r.filter(x=>x.u&&AUDIO.test(x.n)).sort((a,b)=>a.n.localeCompare(b.n,'es',{numeric:true})).forEach(x=>{
+  const k=x.n.replace(AUDIO,'').toLowerCase(), g=grupos.get(k)||[];
+  if(!g.includes(x.u))/\.mp3$/i.test(x.n)?g.unshift(x.u):g.push(x.u);
+  grupos.set(k,g);
+ });
+ return [...grupos.values()].map(g=>g.length>1?[g[0],'',...g.slice(1)].join(' | '):g[0]);
+}
+
 const P={
+ modo(p,v){$(p+'car').hidden=v!=='c'},
+ async carpeta(p){
+  const di=t=>{$(p+'cav').textContent=t}, url=val(p+'url');
+  let texto=val(p+'txt'), api=url, m;
+  if(m=url.match(/(?:od\.lk|opendrive\.com)\/(?:fl|fo|folders?)\/([\w-]+)/i))api='https://dev.opendrive.com/api/v1/folder/shared.json/'+m[1];
+  else if(m=url.match(/archive\.org\/(?:details|download)\/([^/?#]+)/))api='https://archive.org/metadata/'+m[1];
+  else if(url&&!url.endsWith('/')&&!url.includes('?'))api=url+'/';
+  if(!texto){
+   if(!/^https:\/\//i.test(api))return di('Pega el enlace de la carpeta (https://).');
+   di('Leyendo…');
+   try{const r=await fetch(api);if(!r.ok)throw 0;texto=await r.text()}
+   catch(e){return di('El servidor no dejó leer la carpeta desde el navegador. Abre '+api+' en otra pestaña, copia todo (en una página de archivos: Ctrl+U para ver su código), pégalo en el cuadro de abajo y pulsa Leer carpeta.')}
+  }
+  const lineas=sacarAudios(texto,api);
+  if(!lineas.length)return di('No encontré archivos de audio. Ese servicio quizá no permite leer carpetas; usa el modo Manual.');
+  if(val(p+'p')&&!confirm('Se reemplazarán las pistas que hay en el cuadro. ¿Continuar?'))return;
+  $(p+'p').value=lineas.join('\n');$(p+'txt').value='';
+  di(`Encontré ${lineas.length} pistas. Revisa el orden y guarda.`);
+ },
  async rellenar(p){
   const di=t=>{$(p+'av').textContent=t}, fu=val(p+'fu');
   if(!fu)return di('Modo manual: escribe los datos tú mismo.');
