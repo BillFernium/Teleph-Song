@@ -26,7 +26,7 @@ button{cursor:pointer;margin:2px}.on{background:#7fd0c4;color:#161a2b}
 <textarea id="rf" placeholder="Una fuente por línea: Nombre opcional | enlace"></textarea><button class="on" onclick="P.estacion()">Guardar estación</button><button onclick="P.editRadio()">Limpiar</button>
 <h3>Importar lista M3U/M3U8</h3><textarea id="rm" placeholder="Pega aquí el TEXTO de la lista"></textarea><button onclick="P.previa()">Ver vista previa</button><div id="pre"></div></section>
 <section id="listas"><input id="ln" placeholder="Nombre de la nueva lista"><button onclick="P.nuevaLista()">Crear lista</button><div id="lli"></div></section>
-<section id="general"><input id="gt" placeholder="Título de la app" onchange="P.tituloApp(this.value)"><button onclick="P.salir()">Desconectar</button></section>
+<section id="general"><input id="gt" placeholder="Título de la app" onchange="P.tituloApp(this.value)"><input id="ga" placeholder="Enlace de descarga de la APK (Android)" onchange="P.apk(this.value)"><button onclick="P.salir()">Desconectar</button></section>
 <section id="probar"><p>Pega cualquier enlace y comprueba si suena.</p><input id="pu" placeholder="https://…"><button class="on" onclick="P.probar()">Probar enlace</button><button onclick="P.pagina()">Ver como página web</button><p id="pres"></p><audio id="pa" controls></audio><div id="pm"></div></section>
 </div></main>
 <script>
@@ -204,7 +204,7 @@ const P={
    D=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g,'')),c=>c.charCodeAt(0))));
    sha=f.sha;D.settings=D.settings||{};['albums','stations','playlists'].forEach(k=>D[k]=D[k]||[]);
    localStorage.setItem('mr_panel',JSON.stringify(cfg));
-   $('con').hidden=true;$('panel').hidden=false;$('gt').value=D.settings.title||'';
+   $('con').hidden=true;$('panel').hidden=false;$('gt').value=D.settings.title||'';$('ga').value=D.settings.apk||'';
    $('nuevo').innerHTML=formAlbum('n');P.albumes();P.radios();P.listas();P.tab('albumes');P.estado('Conectado');
   }catch(e){P.estado(e.message)}
  },
@@ -227,6 +227,8 @@ const P={
   if(n==='listas')P.listas();
  },
  tituloApp(v){D.settings.title=v.trim();P.cambio()},
+
+ apk(v){D.settings.apk=v.trim();P.cambio()},
 
  // ---------- Álbumes ----------
  albumes(){

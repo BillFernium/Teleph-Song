@@ -238,7 +238,10 @@ const A={
  temporizador(v){clearTimeout(reloj);finPista=v==='fin';if(+v)reloj=setTimeout(()=>{au.pause();if(marco)$('marco').innerHTML='';$('tim').value='0'},v*60000)},
  fav(k){if(!k)return;favs=favs.includes(k)?favs.filter(x=>x!==k):[k,...favs];poner('favs',favs);A.pintar();A.estado()},
  externo(){const x=items[A.actual()];if(!x)return;const u=(x.sources[fuente]||x.sources[0]||{}).url||'';if(!/^(web:)?https?:\/\//i.test(u))return;tg&&tg.initData?tg.openLink(u.replace(/^web:/,'')):window.open(u.replace(/^web:/,''),'_blank','noopener')},
- async instalar(){if(instalarEv){instalarEv.prompt();instalarEv=null}else aviso('iPhone: Safari > Compartir > Añadir a pantalla de inicio. Android o PC: menú del navegador > Instalar app.')},
+ async instalar(){
+  const apk=D.settings.apk;
+  if(apk&&/android/i.test(navigator.userAgent)){const u=new URL(apk,location.href).href;if(!/^https:/.test(u))return aviso('El enlace de la APK debe ser https://');return tg&&tg.initData?tg.openLink(u):location.assign(u)}
+  if(tg&&tg.initData)return tg.openLink(location.origin+location.pathname);if(instalarEv){instalarEv.prompt();instalarEv=null}else aviso('iPhone: Safari > Compartir > Añadir a pantalla de inicio. Android o PC: menú del navegador > Instalar app.')},
 
  // ---------- Arranque ----------
  indexar(){
@@ -250,6 +253,7 @@ const A={
   try{const r=await fetch('data.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw Error(r.status);D=Object.assign(D,await r.json())}
   catch(e){$('m').innerHTML='<p>No se pudo cargar data.json. Revisa que esté subido y bien escrito, y que abras la app desde GitHub Pages (no con doble clic).</p>';return}
   document.title=D.settings.title||document.title;
+  if(D.settings.apk&&/android/i.test(navigator.userAgent))$('inst').textContent='Descargar APK';
   A.indexar();
   cola=cola.filter(k=>items[k]);idx=Math.min(idx,Math.max(0,cola.length-1));
   au.volume=leer('vol',1);$('vol').value=au.volume;
@@ -280,7 +284,8 @@ document.addEventListener('keydown',e=>{
  if(d)e.shiftKey?A.paso(d):A.saltarSeg(d*10);
 });
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalarEv=e});
-if(tg){try{tg.ready();tg.expand();tg.BackButton.onClick(()=>A.atras())}catch(e){}try{tg.disableVerticalSwipes()}catch(e){}if(tg.initData)$('inst').hidden=true}
+if(/FunMApk/.test(navigator.userAgent))$('inst').hidden=true;
+if(tg){try{tg.ready();tg.expand();tg.BackButton.onClick(()=>A.atras())}catch(e){}try{tg.disableVerticalSwipes()}catch(e){}if(tg.initData)$('inst').textContent='Instalar en el teléfono'}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 A.inicio();
 </script>
