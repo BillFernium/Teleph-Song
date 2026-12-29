@@ -42,7 +42,8 @@ let D, sha, cfg, sucio=false, genero='', abierto=null, radioId=null, listaId=nul
 try{cfg=JSON.parse(localStorage.getItem('mr_panel'))}catch(e){}
 
 // Formulario de álbum (sirve para crear y editar; p = prefijo)
-const formAlbum=(p,a={})=>`<div class="dos"><input id="${p}t" placeholder="Título" value="${esc(a.title)}"><input id="${p}y" inputmode="numeric" maxlength="4" placeholder="Año (obligatorio)" value="${esc(a.year)}"></div>
+const formAlbum=(p,a={})=>`<div class="dos"><select id="${p}fu" aria-label="Cómo rellenar"><option value="">Manual</option><option value="mb">MusicBrainz</option><option value="ad">TheAudioDB</option></select><input id="${p}id" placeholder="ID o enlace del álbum"></div><button onclick="P.rellenar('${p}')">Rellenar datos</button> <small id="${p}av">Pega antes tus enlaces de pistas para que reciban su nombre.</small>
+<div class="dos"><input id="${p}t" placeholder="Título" value="${esc(a.title)}"><input id="${p}y" inputmode="numeric" maxlength="4" placeholder="Año (obligatorio)" value="${esc(a.year)}"></div>
 <input id="${p}a" placeholder="Artista (obligatorio)" value="${esc(a.artist)}"><input id="${p}c" placeholder="Portada (enlace)" value="${esc(a.cover)}"><input id="${p}g" placeholder="Género" value="${esc(a.genre)}"><input id="${p}d" placeholder="Descripción" value="${esc(a.desc)}">
 <small>Pega un enlace por línea: el número y el título se ponen solos. Si quieres otro título: Título | enlace | artista opcional | enlace alternativo opcional.</small>
 <textarea id="${p}p">${esc((a.tracks||[]).map(t=>[t.title,(t.sources[0]||{}).url,t.artist||'',...t.sources.slice(1).map(s=>s.url)].join(' | ')).join('\n'))}</textarea>
@@ -99,7 +100,55 @@ async function api(ruta,op={}){
  return r.json();
 }
 
+async function pedir(u){
+ const r=await fetch(u);
+ if(!r.ok)throw Error(r.status===404?'No encontré ese ID.':'El servicio respondió '+r.status+'. Espera un momento y repite.');
+ return r.json();
+}
+async function deMusicBrainz(txt){
+ const id=(txt.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)||[])[0];
+ if(!id)throw Error('El ID de MusicBrainz tiene 36 caracteres con guiones.');
+ const base='https://musicbrainz.org/ws/2/', inc='?fmt=json&inc=artist-credits+recordings+release-groups+genres';
+ let d;
+ try{d=await pedir(base+'release/'+id+inc)}
+ catch(e){ // puede ser el ID del grupo de ediciones
+  const g=await pedir(base+'release-group/'+id+'?fmt=json&inc=releases');
+  const x=g.releases.find(r=>r.status==='Official')||g.releases[0];
+  await new Promise(ok=>setTimeout(ok,1100));
+  d=await pedir(base+'release/'+x.id+inc);
+ }
+ const g=d['release-group']||{};
+ return {t:d.title,a:(d['artist-credit']||[]).map(c=>c.name+(c.joinphrase||'')).join(''),y:(g['first-release-date']||d.date||'').slice(0,4),
+  g:(g.genres||[]).sort((a,b)=>b.count-a.count).slice(0,2).map(x=>x.name).join(', '),d:'',
+  c:g.id?'https://coverartarchive.org/release-group/'+g.id+'/front-500':'',pistas:(d.media||[]).flatMap(m=>m.tracks||[]).map(x=>x.title)};
+}
+async function deAudioDB(txt){
+ const id=(txt.match(/(?:album\/|^)(\d+)/)||[])[1];
+ if(!id)throw Error('El ID de álbum de TheAudioDB es un número.');
+ const base='https://www.theaudiodb.com/api/v1/json/123/', x=((await pedir(base+'album.php?m='+id)).album||[])[0];
+ if(!x)throw Error('No encontré ese ID.');
+ const t=((await pedir(base+'track.php?m='+id)).track||[]).sort((a,b)=>a.intTrackNumber-b.intTrackNumber);
+ return {t:x.strAlbum,a:x.strArtist,y:x.intYearReleased,g:x.strGenre,d:x.strDescriptionES||x.strDescription||x.strDescriptionEN||'',c:x.strAlbumThumb,pistas:t.map(z=>z.strTrack)};
+}
+
 const P={
+ async rellenar(p){
+  const di=t=>{$(p+'av').textContent=t}, fu=val(p+'fu');
+  if(!fu)return di('Modo manual: escribe los datos tú mismo.');
+  di('Buscando…');
+  try{
+   const d=await(fu==='mb'?deMusicBrainz:deAudioDB)(val(p+'id'));
+   for(const k of ['t','a','y','g','d','c'])if(d[k])$(p+k).value=d[k];
+   const lineas=val(p+'p').split('\n').filter(l=>l.trim());
+   $(p+'p').value=lineas.map((l,i)=>{
+    const n=d.pistas[i];if(!n)return l;
+    const x=l.split('|').map(v=>v.trim());
+    if(/^(web:)?https?:/i.test(x[0]))x.unshift('');
+    x[0]=n.replace(/\|/g,'-');return x.join(' | ');
+   }).join('\n');
+   di(`Datos cargados. El servicio tiene ${d.pistas.length} pistas y tú pegaste ${lineas.length}. Revisa antes de guardar.`);
+  }catch(e){di(e.message)}
+ },
  estado(t){$('est').textContent=t},
  cambio(){sucio=true;P.estado('Cambios sin guardar')},
  async conectar(){
