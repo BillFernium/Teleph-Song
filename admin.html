@@ -44,7 +44,7 @@ try{cfg=JSON.parse(localStorage.getItem('mr_panel'))}catch(e){}
 // Formulario de álbum (sirve para crear y editar; p = prefijo)
 const formAlbum=(p,a={})=>`<div class="dos"><input id="${p}t" placeholder="Título" value="${esc(a.title)}"><input id="${p}y" inputmode="numeric" maxlength="4" placeholder="Año (obligatorio)" value="${esc(a.year)}"></div>
 <input id="${p}a" placeholder="Artista (obligatorio)" value="${esc(a.artist)}"><input id="${p}c" placeholder="Portada (enlace)" value="${esc(a.cover)}"><input id="${p}g" placeholder="Género" value="${esc(a.genre)}"><input id="${p}d" placeholder="Descripción" value="${esc(a.desc)}">
-<small>Una pista por línea: Título | enlace | artista opcional | enlace alternativo opcional. El orden de las líneas es el número de pista.</small>
+<small>Pega un enlace por línea: el número y el título se ponen solos. Si quieres otro título: Título | enlace | artista opcional | enlace alternativo opcional.</small>
 <textarea id="${p}p">${esc((a.tracks||[]).map(t=>[t.title,(t.sources[0]||{}).url,t.artist||'',...t.sources.slice(1).map(s=>s.url)].join(' | ')).join('\n'))}</textarea>
 <details><summary>Generar o importar pistas</summary><input id="${p}pat" placeholder="Enlace con {n}, {nn} o {nnn}"><div class="dos"><input id="${p}de" type="number" placeholder="Desde"><input id="${p}ha" type="number" placeholder="Hasta"></div>${boton('Generar pistas por patrón',`patron('${p}')`)}
 <textarea id="${p}m" placeholder="Texto de una lista M3U"></textarea>${boton('Importar lista M3U',`importar('${p}')`)}</details>`;
@@ -58,6 +58,15 @@ function m3u(txt){
  }
  return r;
 }
+// Título sacado del nombre del archivo: sin extensión, número ni artista
+function tituloDeEnlace(u,artista,n){
+ let f=u.split(/[?#]/)[0].split('/').pop();
+ try{f=decodeURIComponent(f)}catch(e){}
+ if(!/\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|weba)$/i.test(f))return 'Track '+n;
+ f=f.replace(/\.\w+$/,'').replace(/_/g,' ').replace(/^\s*\d{1,3}\s*[.\-)]\s*/,'').trim();
+ if(f.toLowerCase().startsWith(artista.toLowerCase()+' - '))f=f.slice(artista.length+3).trim();
+ return f||'Track '+n;
+}
 // Lee el formulario y devuelve el álbum, o null si algo falta
 function leerAlbum(p,viejo={}){
  const y=+val(p+'y'), max=new Date().getFullYear()+1;
@@ -65,7 +74,10 @@ function leerAlbum(p,viejo={}){
  if(!/^\d{4}$/.test(val(p+'y'))||y<1900||y>max)return alert(`El año es obligatorio: 4 dígitos, entre 1900 y ${max}.`),null;
  const libres=[...(viejo.tracks||[])], tracks=[];
  for(const [i,linea] of val(p+'p').split('\n').filter(l=>l.trim()).entries()){
-  const [t,u,art,...alt]=linea.split('|').map(x=>x.trim());
+  const x=linea.split('|').map(v=>v.trim()), esUrl=v=>/^(web:)?https?:\/\//i.test(v);
+  // Se puede pegar solo el enlace
+  if(esUrl(x[0]))x.splice(0,1,tituloDeEnlace(x[0],val(p+'a'),i+1),x[0],...(x[1]&&!esUrl(x[1])?[]:['']));
+  const [t,u,art,...alt]=x;
   if(!t||!u)return alert(`Pista ${i+1}: falta el título o el enlace (sepáralos con |).`),null;
   // Conservar el id para no romper listas ni favoritos
   let j=libres.findIndex(x=>(x.sources[0]||{}).url===u);if(j<0)j=libres.findIndex(x=>x.title===t);
