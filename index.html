@@ -226,6 +226,7 @@ const A={
  },
  estado(){
   const k=A.actual(), x=items[k];if(!x)return;
+  if(window.FunMNative)FunMNative.estado(x.title,x.artist||'',x.cover?new URL(x.cover,location.href).href:'',!au.paused);
   $('mp').textContent=$('fp').textContent=au.paused?'▶':'⏸';
   $('barra').hidden=x.live||marco;$('vivo').hidden=!x.live;$('vel').hidden=x.live||marco;
   $('sh').className=sh?'on':'';$('rp').className=rep?'on':'';$('rp').textContent=['Repetir: no','Repetir: cola','Repetir: una'][rep];
