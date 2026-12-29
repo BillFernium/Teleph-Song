@@ -1,0 +1,8 @@
+{
+ "settings": {"title": "Mi Música y Radio"},
+ "albums": [{"id":"sencillos","title":"Sencillos","artist":"Varios artistas","year":2026,"cover":"","genre":"Prueba","desc":"Álbum de ejemplo.","added":1798416000000,"updated":1798416000000,
+   "tracks":[{"id":"p1","n":1,"title":"Canción de prueba","artist":"SoundHelix","sources":[{"label":"Principal","url":"https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"}]}]}],
+ "stations": [{"id":"groove","name":"SomaFM Groove Salad","logo":"","genre":"Ambient","country":"Estados Unidos","desc":"Ejemplo","added":1798416000000,"updated":1798416000000,
+   "sources":[{"label":"MP3","url":"https://ice1.somafm.com/groovesalad-128-mp3"}]}],
+ "playlists": [{"id":"inicio","name":"Para empezar","cover":"","desc":"","updated":1798416000000,"items":[{"type":"track","albumId":"sencillos","trackId":"p1"},{"type":"station","stationId":"groove"}]}]
+}

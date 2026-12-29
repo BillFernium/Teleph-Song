@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#161a2b">
+<title>Música y Radio</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
+<style>
+:root{--f:#161a2b;--b:#1e2338;--bt:#2a3050;--t:#eceff8;--s:#99a1bf;--a:#7fd0c4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--f);color:var(--t);font:16px Georgia,serif;padding:0 0 calc(150px + env(safe-area-inset-bottom))}
+header,nav,#mini{background:var(--b)}
+header{position:sticky;top:0;z-index:2;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;display:flex;gap:8px}
+input,select,button{font:inherit;color:var(--t);background:var(--bt);border:0;border-radius:8px;padding:10px 12px;min-height:44px}
+input[type=search]{flex:1;min-width:0}
+input[type=range]{width:100%;padding:0;accent-color:var(--a)}
+button{cursor:pointer}.on{background:var(--a);color:var(--f)}
+main{padding:12px;max-width:900px;margin:auto}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
+.c{cursor:pointer;overflow-wrap:anywhere}
+.im{width:100%;aspect-ratio:1;border-radius:6px;background:var(--bt);display:grid;place-items:center;overflow:hidden;font-size:34px;color:var(--a)}
+.im img{width:100%;height:100%;object-fit:cover}
+small{color:var(--s);display:block}
+.r{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--bt);padding:6px 0}
+.r>div{flex:1;min-width:0;cursor:pointer;overflow-wrap:anywhere}
+.r .im{width:48px;flex:none;font-size:20px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;align-items:center}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:3}
+nav button{flex:1;border-radius:0;background:none;font-size:11px;padding:10px 0;min-height:56px}
+nav button.on{background:var(--a)}
+#mini{position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom));display:none;gap:8px;align-items:center;padding:8px;z-index:3;border-bottom:1px solid var(--bt)}
+#mini .im{width:46px;flex:none;font-size:20px}
+#mini>div:nth-child(2){flex:1;min-width:0;white-space:nowrap;overflow:hidden;cursor:pointer}
+#full{position:fixed;inset:0;background:var(--f);z-index:5;overflow:auto;display:none;padding:calc(12px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));text-align:center}
+#full>*{max-width:420px;margin-left:auto;margin-right:auto}
+#full .row{justify-content:center}
+#marco iframe{width:100%;height:220px;border:0;border-radius:8px}
+#aviso{position:fixed;left:12px;right:12px;top:70px;background:var(--a);color:var(--f);padding:12px;border-radius:8px;z-index:9;display:none}
+</style></head><body>
+<header><button id="atras" onclick="A.atras()" aria-label="Volver">‹</button><input type="search" id="q" placeholder="Buscar música o radio" oninput="A.pintar()"><button id="inst" onclick="A.instalar()">Instalar app</button></header>
+<main id="m">Cargando…</main>
+<div id="mini"><div id="mi"></div><div id="mt" onclick="A.abrir()"></div><button onclick="A.pausa()" id="mp" aria-label="Reproducir o pausar">▶</button><button onclick="A.paso(1)" aria-label="Siguiente">⏭</button></div>
+<nav id="nav"></nav>
+<section id="full">
+ <div class="row"><button onclick="A.cerrar()">Cerrar</button><button onclick="A.ir('cola')">Ver cola</button></div>
+ <div id="fi" style="max-width:300px"></div><h2 id="ft"></h2><small id="fs"></small>
+ <div id="marco"></div>
+ <div id="barra"><input type="range" id="pr" value="0" max="100" step="0.1" aria-label="Progreso" oninput="A.buscarPos(this.value)"><small id="tm"></small></div>
+ <p id="vivo" style="color:var(--a)">EN VIVO</p>
+ <div class="row"><button id="sh" onclick="A.aleatorio()">Aleatorio</button><button onclick="A.paso(-1)">⏮</button><button id="fp" class="on" onclick="A.pausa()">▶</button><button onclick="A.paso(1)">⏭</button><button id="rp" onclick="A.repetir()"></button></div>
+ <label><small>Volumen</small><input type="range" id="vol" max="1" step="0.05" oninput="A.volumen(this.value)"></label>
+ <div class="row"><select id="vel" onchange="A.velocidad(this.value)"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select>
+ <select id="tim" onchange="A.temporizador(this.value)"><option value="0">Sin temporizador</option><option value="15">Apagar en 15 min</option><option value="30">En 30 min</option><option value="60">En 60 min</option><option value="fin">Al final de la pista</option></select></div>
+ <div class="row"><button id="fav" onclick="A.fav(A.actual())">♥ Favorito</button><button onclick="A.externo()">Abrir en otra pestaña</button></div>
+</section>
+<div id="aviso" role="status"></div>
+<audio id="au" preload="metadata"></audio>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), au=$('au'), tg=window.Telegram&&Telegram.WebApp;
+// Escapar texto antes de meterlo como HTML
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const arg=v=>esc(JSON.stringify(v)); // para pasar datos dentro de onclick
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+// Preferencias del oyente (nunca la biblioteca)
+const leer=(k,d)=>{try{const v=JSON.parse(localStorage.getItem('mr_'+k));return v==null?d:v}catch(e){return d}};
+const poner=(k,v)=>{try{localStorage.setItem('mr_'+k,JSON.stringify(v))}catch(e){}};
+
+let D={settings:{},albums:[],stations:[],playlists:[]}, items={}, hist=leer('hist',[]), favs=leer('favs',[]);
+let cola=leer('cola',[]), idx=leer('idx',0), sh=leer('sh',false), rep=leer('rep',0), orig=null;
+let fuente=0, fallos=0, turno=0, listo=false, hls=null, marco=false, finPista=false, reloj, espera, avisoT, instalarEv, guardado=0;
+let vista={n:'albumes'}, pila=[], orden='az', genero='', pais='';
+
+const portada=(u,cls='')=>`<div class="im ${cls}">${u?`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.textContent='♫'">`:'♫'}</div>`;
+const aviso=t=>{$('aviso').textContent=t;$('aviso').style.display='block';clearTimeout(avisoT);avisoT=setTimeout(()=>$('aviso').style.display='none',5000)};
+const tiempo=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
+const titulo=a=>`${a.title} (${a.year})`;
+
+const A={
+ actual:()=>cola[idx],
+ // ---------- Pantallas ----------
+ ir(n,id){pila.push(vista);vista={n,id};$('q').value='';A.cerrar();A.pintar();scrollTo(0,0)},
+ tab(n){pila=[];vista={n};genero=pais='';A.cerrar();A.pintar()},
+ atras(){if($('full').style.display==='block')return A.cerrar();vista=pila.pop()||{n:'albumes'};A.pintar()},
+ abrir(){$('full').style.display='block';A.botonTg()},
+ cerrar(){$('full').style.display='none';A.botonTg()},
+ botonTg(){const hay=pila.length>0||$('full').style.display==='block';$('atras').hidden=!pila.length;try{tg&&tg.BackButton[hay?'show':'hide']()}catch(e){}},
+ orden(v){orden=v;A.pintar()},genero(v){genero=v;A.pintar()},pais(v){pais=v;A.pintar()},
+
+ fila(k,n,lista){const x=items[k];if(!x)return'';return `<div class="r">${portada(x.cover)}<div onclick="A.tocar(${arg(lista)},${n})">${x.n&&vista.n==='album'?'Track '+x.n+'. ':''}${esc(x.title)}<small>${esc(x.sub)}</small></div>
+ <button class="${favs.includes(k)?'on':''}" onclick="A.fav(${arg(k)})" aria-label="Favorito">♥</button>
+ <select aria-label="Más opciones" style="width:52px" onchange="A.menu(this.value,${arg(k)});this.value=''"><option value="">⋯</option><option value="sig">Reproducir siguiente</option><option value="fin">Añadir a la cola</option><option value="fav">Favorito</option></select></div>`},
+ filas(ks){return ks.length?ks.map((k,i)=>A.fila(k,i,ks)).join(''):'<p>No hay nada aquí todavía.</p>'},
+ todo(ks){return ks.length?`<div class="row"><button class="on" onclick="A.tocar(${arg(ks)},0)">Reproducir todo</button><button onclick="A.mezclar(${arg(ks)})">Aleatorio</button></div>`:''},
+ galeria(l){return l.length?'<div class="g">'+l.map(a=>`<div class="c" onclick="A.ir('album',${arg(a.id)})">${portada(a.cover)}${esc(titulo(a))}<small>${esc(a.artist)}</small></div>`).join('')+'</div>':'<p>No hay álbumes que coincidan.</p>'},
+ select(fn,val,ops){return `<select onchange="A.${fn}(this.value)">`+ops.map(o=>`<option value="${esc(o[0])}" ${o[0]===val?'selected':''}>${esc(o[1])}</option>`).join('')+'</select>'},
+ unicos(l,c){return [...new Set(l.map(x=>x[c]).filter(Boolean))].sort().map(x=>[x,x])},
+
+ pintar(){
+  const q=norm($('q').value), ok=(...t)=>norm(t.join(' ')).includes(q), n=vista.n;
+  const pistas=Object.keys(items).filter(k=>k[0]==='t'), radios=Object.keys(items).filter(k=>k[0]==='s');
+  const filtra=ks=>ks.filter(k=>items[k]&&ok(items[k].title,items[k].sub,items[k].extra));
+  const albumOk=a=>ok(a.title,a.artist,a.year,a.genre,...(a.tracks||[]).map(t=>t.title+' '+(t.artist||'')));
+  const porNombre=(a,b)=>a.title.localeCompare(b.title,'es');
+  let h='';
+  if(n==='albumes'){
+   let l=D.albums.filter(a=>albumOk(a)&&(!genero||a.genre===genero)).sort(porNombre);
+   if(orden==='new')l.sort((a,b)=>(b.updated||b.added||0)-(a.updated||a.added||0)),l=l.slice(0,20);
+   if(orden==='year')l.sort((a,b)=>b.year-a.year);
+   if(orden==='art')l.sort((a,b)=>a.artist.localeCompare(b.artist,'es'));
+   h='<div class="row">'+A.select('orden',orden,[['az','Alfabético'],['new','Recién añadidos'],['year','Por año'],['art','Por artista']])+A.select('genero',genero,[['','Todos los géneros'],...A.unicos(D.albums,'genre')])+'</div>'+A.galeria(l);
+   if(q){const r=filtra(radios);if(r.length)h+='<h3>Estaciones</h3>'+A.filas(r)}
+  }else if(n==='artistas'){
+   h=A.unicos(D.albums,'artist').filter(x=>ok(x[0])).map(x=>`<div class="r"><div onclick="A.ir('artista',${arg(x[0])})">${esc(x[0])}<small>Álbumes: ${D.albums.filter(a=>a.artist===x[0]).length}</small></div></div>`).join('')||'<p>Sin artistas.</p>';
+  }else if(n==='artista'){
+   h=`<h2>${esc(vista.id)}</h2>`+A.galeria(D.albums.filter(a=>a.artist===vista.id&&albumOk(a)));
+  }else if(n==='canciones'){
+   const l=filtra(pistas).sort((a,b)=>orden==='art'?items[a].sub.localeCompare(items[b].sub,'es'):porNombre(items[a],items[b]));
+   h='<div class="row">'+A.select('orden',orden==='art'?'art':'az',[['az','Por título'],['art','Por artista']])+'</div>'+A.filas(l);
+  }else if(n==='album'||n==='lista'){
+   const a=(n==='album'?D.albums:D.playlists).find(x=>x.id===vista.id);
+   if(!a)h='<p>Ese contenido ya no existe.</p>';else{
+    const ks=(n==='album'?(a.tracks||[]).map(t=>'t:'+a.id+':'+t.id):(a.items||[]).map(i=>i.type==='station'?'s:'+i.stationId:'t:'+i.albumId+':'+i.trackId)).filter(k=>items[k]);
+    h=`<div style="max-width:260px">${portada(a.cover)}</div><h2>${esc(n==='album'?titulo(a):a.name)}</h2><p>${esc(a.artist||'')}<small>${esc(a.genre||'')}</small></p><p>${esc(a.desc||'')}</p>`+A.todo(ks)+A.filas(filtra(ks));
+   }
+  }else if(n==='listas'){
+   h='<div class="g">'+D.playlists.filter(p=>ok(p.name)).map(p=>`<div class="c" onclick="A.ir('lista',${arg(p.id)})">${portada(p.cover)}${esc(p.name)}</div>`).join('')+'</div>';
+  }else if(n==='radio'){
+   const l=D.stations.filter(s=>ok(s.name,s.genre,s.country)&&(!genero||s.genre===genero)&&(!pais||s.country===pais));
+   h='<div class="row">'+A.select('genero',genero,[['','Todos los géneros'],...A.unicos(D.stations,'genre')])+A.select('pais',pais,[['','Todos los países'],...A.unicos(D.stations,'country')])+'</div>'+A.filas(l.map(s=>'s:'+s.id));
+  }else if(n==='favoritos'){
+   h='<h3>Favoritos</h3>'+A.filas(filtra(favs))+'<h3>Historial reciente</h3>'+A.filas(filtra(hist));
+  }else if(n==='cola'){
+   h='<h3>Cola de reproducción</h3><div class="row"><button onclick="A.vaciar()">Vaciar cola</button></div>'+cola.map((k,i)=>items[k]?`<div class="r"><div onclick="A.saltar(${i})">${i===idx?'▶ ':''}${esc(items[k].title)}<small>${esc(items[k].sub)}</small></div><button onclick="A.mover(${i},-1)" aria-label="Subir">↑</button><button onclick="A.mover(${i},1)" aria-label="Bajar">↓</button><button onclick="A.quitar(${i})" aria-label="Quitar">✕</button></div>`:'').join('');
+  }
+  $('m').innerHTML=h;
+  $('nav').innerHTML=[['albumes','Álbumes'],['artistas','Artistas'],['canciones','Canciones'],['listas','Listas'],['radio','Radio'],['favoritos','Favoritos']].map(t=>`<button class="${n===t[0]?'on':''}" onclick="A.tab('${t[0]}')">${t[1]}</button>`).join('');
+  A.botonTg();
+ },
+
+ // ---------- Cola ----------
+ barajar(l){for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]]}return l},
+ tocar(ks,i){cola=ks.slice();if(sh){orig=ks.slice();const p=cola.splice(i,1)[0];cola=[p,...A.barajar(cola)];i=0}idx=i;fallos=0;A.cargar(true)},
+ mezclar(ks){sh=true;poner('sh',sh);A.tocar(ks,Math.floor(Math.random()*ks.length))},
+ aleatorio(){sh=!sh;const k=A.actual();if(sh){orig=cola.slice();cola=cola.slice(0,idx+1).concat(A.barajar(cola.slice(idx+1)))}else if(orig){cola=orig;idx=Math.max(0,cola.indexOf(k))}poner('sh',sh);A.estado()},
+ repetir(){rep=(rep+1)%3;poner('rep',rep);A.estado()},
+ menu(op,k){if(op==='fav')return A.fav(k);if(!op)return;orig=null;if(!cola.length)return A.tocar([k],0);op==='sig'?cola.splice(idx+1,0,k):cola.push(k);poner('cola',cola);aviso(op==='sig'?'Sonará a continuación':'Añadida al final de la cola')},
+ saltar(i){idx=i;fallos=0;A.cargar(true);A.pintar()},
+ mover(i,d){const j=i+d;if(j<0||j>=cola.length)return;[cola[i],cola[j]]=[cola[j],cola[i]];if(idx===i)idx=j;else if(idx===j)idx=i;orig=null;poner('cola',cola);poner('idx',idx);A.pintar()},
+ quitar(i){const era=i===idx;cola.splice(i,1);orig=null;if(i<idx)idx--;idx=Math.max(0,Math.min(idx,cola.length-1));poner('cola',cola);poner('idx',idx);if(era){if(cola.length)A.cargar(true);else A.parar()}A.pintar()},
+ vaciar(){cola=[];idx=0;orig=null;poner('cola',cola);A.parar();A.pintar()},
+ parar(){turno++;A.limpiar();$('mini').style.display='none';A.cerrar()},
+ paso(d,auto){
+  if(!cola.length)return;
+  if(auto&&finPista){finPista=false;$('tim').value='0';return au.pause()}
+  if(auto&&rep===2)return A.cargar(true);
+  let i=idx+d;
+  if(i>=cola.length){if(rep!==1&&auto)return A.estado();i=0;if(sh)A.barajar(cola)}
+  if(i<0)i=cola.length-1;
+  idx=i;A.cargar(true);if(vista.n==='cola')A.pintar();
+ },
+
+ // ---------- Reproductor ----------
+ limpiar(){clearTimeout(espera);if(hls){hls.destroy();hls=null}au.pause();au.removeAttribute('src');au.load();$('marco').innerHTML='';marco=false},
+ cargar(auto,pos){
+  const x=items[A.actual()];if(!x)return;
+  fuente=0;listo=false;poner('cola',cola);poner('idx',idx);
+  hist=[x.key,...hist.filter(k=>k!==x.key)].slice(0,30);if(auto)poner('hist',hist);
+  A.fuente(auto,pos);
+ },
+ fuente(auto,pos){
+  const x=items[A.actual()], mio=++turno;A.limpiar();
+  let u=((x.sources[fuente]||{}).url||'').trim(), m;
+  A.datos();
+  if(!u)return A.error('Esta pista no tiene enlace.');
+  if(/^http:\/\//i.test(u))return A.error('El enlace empieza con http:// y el navegador lo bloquea. Debe ser https://');
+  // Plataformas que solo se pueden mostrar en un marco
+  let em='';
+  if(m=u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/))([\w-]{11})/))em='https://www.youtube.com/embed/'+m[1]+'?autoplay=1';
+  else if(m=u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]+)/))em='https://drive.google.com/file/d/'+m[1]+'/preview';
+  else if(m=u.match(/archive\.org\/details\/([^/?#]+)\/?$/))em='https://archive.org/embed/'+m[1];
+  if(em){marco=true;$('marco').innerHTML=`<iframe src="${esc(em)}" allow="autoplay; encrypted-media" title="Reproductor externo"></iframe>`;A.abrir();A.estado();return aviso('Reproductor externo: usa sus controles. Al terminar, pulsa ⏭.')}
+  if(/dropbox\.com/.test(u))u=u.replace(/([?&])dl=[01]/,'$1raw=1');
+  const arrancar=()=>{if(auto)au.play().catch(e=>{if(mio===turno&&e.name==='NotAllowedError')aviso('Pulsa ▶ para empezar')})};
+  au.onloadedmetadata=()=>{if(pos&&!x.live)au.currentTime=pos;au.playbackRate=x.live?1:+$('vel').value};
+  if(/\.m3u8($|\?)/i.test(u)&&!au.canPlayType('application/vnd.apple.mpegurl')&&window.Hls&&Hls.isSupported()){
+   hls=new Hls();hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal&&mio===turno)A.error()});hls.loadSource(u);hls.attachMedia(au);
+  }else au.src=u;
+  listo=true;arrancar();
+  if(auto)espera=setTimeout(()=>{if(mio===turno&&au.readyState<2&&!au.paused)A.error()},20000);
+ },
+ // Probar la fuente alternativa; si no queda ninguna, saltar
+ error(msg){
+  const x=items[A.actual()];if(!x)return;
+  if(fuente+1<x.sources.length){fuente++;aviso('Falló una fuente. Probando la alternativa…');return A.fuente(true)}
+  A.limpiar();listo=false;aviso(`"${x.title}": ${msg||'Este enlace no se puede reproducir dentro de la app.'} Puedes usar "Abrir en otra pestaña".`);
+  A.abrir();A.estado();
+  if(++fallos<cola.length&&(idx+1<cola.length||rep===1)){const mio=turno;setTimeout(()=>{if(mio===turno){idx=(idx+1)%cola.length;A.cargar(true)}},4000)}
+ },
+ pausa(){if(marco)return A.abrir();if(!listo){fallos=0;return A.cargar(true)}au.paused?au.play().catch(()=>aviso('No se pudo reproducir')):au.pause()},
+ datos(){
+  const x=items[A.actual()];
+  $('mini').style.display='flex';$('mi').innerHTML=portada(x.cover);$('mt').innerHTML=esc(x.title)+`<small>${esc(x.sub)}</small>`;
+  $('fi').innerHTML=portada(x.cover);$('ft').textContent=x.title;$('fs').textContent=x.sub;
+  if('mediaSession'in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:x.title,artist:x.artist,album:x.album,artwork:x.cover?[{src:x.cover}]:[]});
+  A.estado();
+ },
+ estado(){
+  const k=A.actual(), x=items[k];if(!x)return;
+  $('mp').textContent=$('fp').textContent=au.paused?'▶':'⏸';
+  $('barra').hidden=x.live||marco;$('vivo').hidden=!x.live;$('vel').hidden=x.live||marco;
+  $('sh').className=sh?'on':'';$('rp').className=rep?'on':'';$('rp').textContent=['Repetir: no','Repetir: cola','Repetir: una'][rep];
+  $('fav').className=favs.includes(k)?'on':'';
+ },
+ buscarPos(v){if(isFinite(au.duration))au.currentTime=au.duration*v/100},
+ saltarSeg(s){if(isFinite(au.duration))au.currentTime=Math.max(0,au.currentTime+s)},
+ volumen(v){au.volume=+v;poner('vol',+v)},
+ velocidad(v){au.playbackRate=+v},
+ temporizador(v){clearTimeout(reloj);finPista=v==='fin';if(+v)reloj=setTimeout(()=>{au.pause();if(marco)$('marco').innerHTML='';$('tim').value='0'},v*60000)},
+ fav(k){if(!k)return;favs=favs.includes(k)?favs.filter(x=>x!==k):[k,...favs];poner('favs',favs);A.pintar();A.estado()},
+ externo(){const x=items[A.actual()];if(!x)return;const u=(x.sources[fuente]||x.sources[0]||{}).url||'';if(!/^https?:\/\//i.test(u))return;tg&&tg.initData?tg.openLink(u):window.open(u,'_blank','noopener')},
+ async instalar(){if(instalarEv){instalarEv.prompt();instalarEv=null}else aviso('iPhone: Safari > Compartir > Añadir a pantalla de inicio. Android o PC: menú del navegador > Instalar app.')},
+
+ // ---------- Arranque ----------
+ indexar(){
+  items={};
+  D.albums.forEach(a=>(a.tracks||[]).forEach(t=>{const k='t:'+a.id+':'+t.id, art=t.artist||a.artist;items[k]={key:k,n:t.n,title:t.title,artist:art,album:titulo(a),sub:art+' · '+titulo(a),extra:a.genre,cover:a.cover,sources:t.sources||[]}}));
+  D.stations.forEach(s=>{const k='s:'+s.id;items[k]={key:k,title:s.name,artist:s.country||'Radio',album:'Radio',sub:[s.genre,s.country].filter(Boolean).join(' · '),extra:s.desc,cover:s.logo,sources:s.sources||[],live:true}});
+ },
+ async inicio(){
+  try{const r=await fetch('data.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw Error(r.status);D=Object.assign(D,await r.json())}
+  catch(e){$('m').innerHTML='<p>No se pudo cargar data.json. Revisa que esté subido y bien escrito, y que abras la app desde GitHub Pages (no con doble clic).</p>';return}
+  document.title=D.settings.title||document.title;
+  A.indexar();
+  cola=cola.filter(k=>items[k]);idx=Math.min(idx,Math.max(0,cola.length-1));
+  au.volume=leer('vol',1);$('vol').value=au.volume;
+  A.pintar();
+  // Enlaces directos: #album=ID, #station=ID o startapp=album_ID / station_ID
+  const s=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||'';
+  const d=location.hash.match(/^#(album|station)=(.+)$/)||s.match(/^(album|station)_(.+)$/);
+  if(cola.length)A.cargar(false,leer('pos',0));
+  if(d){if(d[1]==='album')A.ir('album',decodeURIComponent(d[2]));else{const k='s:'+decodeURIComponent(d[2]);if(items[k]){A.tocar([k],0);A.abrir()}}}
+ }
+};
+
+au.onplay=au.onpause=()=>A.estado();
+au.onplaying=()=>{fallos=0;clearTimeout(espera)};
+au.onerror=()=>{if(au.getAttribute('src'))A.error()};
+au.onended=()=>A.paso(1,true);
+au.ontimeupdate=()=>{const d=au.duration;$('pr').value=isFinite(d)&&d?au.currentTime/d*100:0;$('tm').textContent=tiempo(au.currentTime)+' / '+tiempo(d);if(Date.now()-guardado>3000&&au.currentTime){guardado=Date.now();poner('pos',au.currentTime)}};
+// Pantalla de bloqueo y notificaciones
+if('mediaSession'in navigator){
+ const acc={play:()=>A.pausa(),pause:()=>au.pause(),previoustrack:()=>A.paso(-1),nexttrack:()=>A.paso(1),seekbackward:()=>A.saltarSeg(-10),seekforward:()=>A.saltarSeg(10)};
+ for(const k in acc)try{navigator.mediaSession.setActionHandler(k,acc[k])}catch(e){}
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')return A.atras();
+ if(/INPUT|SELECT|BUTTON/.test(e.target.tagName))return;
+ if(e.code==='Space'){e.preventDefault();A.pausa()}
+ const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
+ if(d)e.shiftKey?A.paso(d):A.saltarSeg(d*10);
+});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalarEv=e});
+if(tg){try{tg.ready();tg.expand();tg.BackButton.onClick(()=>A.atras())}catch(e){}try{tg.disableVerticalSwipes()}catch(e){}if(tg.initData)$('inst').hidden=true}
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+A.inicio();
+</script>
+</body></html>
