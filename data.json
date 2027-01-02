@@ -5,123 +5,123 @@
  },
  "albums": [
   {
-   "id": "my8c3vde2n5le",
+   "id": "mye0hwlcp5gne",
    "title": "iDon",
    "artist": "Don Omar",
    "year": 2009,
    "cover": "https://r2.theaudiodb.com/images/media/album/thumb/xxuypv1345191193.jpg",
    "genre": "Latin",
    "desc": "",
-   "added": 1798526274962,
-   "updated": 1798526274962,
+   "added": 1798869571392,
+   "updated": 1798869571392,
    "tracks": [
     {
-     "id": "my8c3vddnqqol",
+     "id": "mye0hwlc9plsz",
      "n": 1,
-     "title": "The Chosen",
+     "title": "3tfh9a",
      "sources": [
       {
        "label": "Principal",
-       "url": "https://od.lk/s/NDhfNzQwOTkwNjFfbHhvYWk/01.%20Don%20Omar%20-%20The%20Chosen.flac"
+       "url": "https://files.catbox.moe/3tfh9a.flac"
       }
      ]
     },
     {
-     "id": "my8c3vddea53v",
+     "id": "mye0hwlcc750g",
      "n": 2,
-     "title": "Virtual Diva",
+     "title": "6t0zar",
      "sources": [
       {
        "label": "Principal",
-       "url": "https://od.lk/s/NDhfNzQwOTkwNjBfVVZFckU/02.%20Don%20Omar%20-%20Virtual%20Diva.flac"
+       "url": "https://files.catbox.moe/6t0zar.flac"
       }
      ]
     },
     {
-     "id": "my8c3vddfcu4k",
+     "id": "mye0hwlcwdj3u",
      "n": 3,
-     "title": "Blue Zone",
+     "title": "ufmmmv",
      "sources": [
       {
        "label": "Principal",
-       "url": "https://od.lk/s/NDhfNzQwOTkwNTdfWHFhNWU/03.%20Don%20Omar%20-%20Blue%20Zone.flac"
+       "url": "https://files.catbox.moe/ufmmmv.flac"
       }
      ]
     },
     {
-     "id": "my8c3vdd9u1j9",
+     "id": "mye0hwlcajyp6",
      "n": 4,
-     "title": "Ciao Bella",
+     "title": "tkho14",
      "sources": [
       {
        "label": "Principal",
-       "url": "https://od.lk/s/NDhfNzQwOTkwNTlfS00xMGQ/04.%20Don%20Omar%20-%20Ciao%20Bella.flac"
+       "url": "https://files.catbox.moe/tkho14.flac"
       }
      ]
     },
     {
-     "id": "my8c3vdd37fgo",
+     "id": "mye0hwlcihn77",
      "n": 5,
-     "title": "Oasis",
+     "title": "bhxu28",
      "sources": [
       {
        "label": "Principal",
-       "url": "https://od.lk/s/NDhfNzQwOTkwNjRfUExmOW8/05.%20Don%20Omar%20-%20Oasis.flac"
+       "url": "https://files.catbox.moe/bhxu28.flac"
       }
      ]
     },
     {
-     "id": "my8c3vddz48jh",
+     "id": "mye0hwlcjstgg",
      "n": 6,
-     "title": "Sexy Robotica",
+     "title": "7r9a3c",
      "sources": [
       {
        "label": "Principal",
-       "url": "https://od.lk/s/NDhfNzQwOTkwNjVfOG93Z2w/06.%20Don%20Omar%20-%20Sexy%20Robotica.flac"
+       "url": "https://files.catbox.moe/7r9a3c.flac"
       }
      ]
     },
     {
-     "id": "my8c3vdd4okls",
+     "id": "mye0hwlczbp4q",
      "n": 7,
-     "title": "How We Roll",
+     "title": "5ioivo",
      "sources": [
       {
        "label": "Principal",
-       "url": "https://od.lk/s/NDhfNzQwOTkwNjZfSU5NSmE/07.%20Don%20Omar%20-%20How%20We%20Roll.flac"
+       "url": "https://files.catbox.moe/5ioivo.flac"
       }
      ]
     },
     {
-     "id": "my8c3vddsqqj5",
+     "id": "mye0hwlcsu2sh",
      "n": 8,
-     "title": "Galactic Blues",
+     "title": "v9s0tk",
      "sources": [
       {
        "label": "Principal",
-       "url": "https://od.lk/s/NDhfNzQwOTkwNjdfNE9jQ2U/08.%20Don%20Omar%20-%20Galactic%20Blues.flac"
+       "url": "https://files.catbox.moe/v9s0tk.flac"
       }
      ]
     },
     {
-     "id": "my8c3vdda1rsm",
+     "id": "mye0hwlc1qy10",
      "n": 9,
-     "title": "CO2",
+     "title": "4xpy9r",
      "sources": [
       {
        "label": "Principal",
-       "url": "https://od.lk/s/NDhfNzQwOTkwNjhfb2ZzVDM/09.%20Don%20Omar%20-%20CO2.flac"
+       "url": "https://files.catbox.moe/4xpy9r.flac"
       }
      ]
     },
     {
-     "id": "my8c3vdebqf30",
+     "id": "mye0hwlcq9snw",
      "n": 10,
-     "title": "Sci-Fi",
+     "title": "o41q2h",
      "sources": [
       {
        "label": "Principal",
-       "url": "https://od.lk/s/NDhfNzQwOTkwNjlfdk9BeEo/10.%20Don%20Omar%20-%20Sci-Fi.flac"
+       "url": "https://files.catbox.moe/o41q2h.flac"
       }
      ]
     }
