@@ -130,18 +130,18 @@
  ],
  "stations": [
   {
-   "id": "groove",
-   "name": "SomaFM Groove Salad",
-   "logo": "",
-   "genre": "Ambient",
-   "country": "Estados Unidos",
-   "desc": "Ejemplo",
-   "added": 1798416000000,
-   "updated": 1798416000000,
+   "id": "mye0yczqbd3b7",
+   "name": "Exa FM 93.3 Veracruz",
+   "logo": "https://cdn-profiles.tunein.com/s90984/images/logod.png?t=637460020780000000",
+   "genre": "Pop Latino",
+   "country": "Mexico",
+   "desc": "",
+   "added": 1798870339142,
+   "updated": 1798870339142,
    "sources": [
     {
-     "label": "MP3",
-     "url": "https://ice1.somafm.com/groovesalad-128-mp3"
+     "label": "",
+     "url": "https://tunein.com/embed/player/s90984/"
     }
    ]
   }
@@ -153,12 +153,7 @@
    "cover": "",
    "desc": "",
    "updated": 1798416000000,
-   "items": [
-    {
-     "type": "station",
-     "stationId": "groove"
-    }
-   ]
+   "items": []
   }
  ]
 }
