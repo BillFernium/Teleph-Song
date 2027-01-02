@@ -98,7 +98,7 @@ const A={
    if(u){NAT.bajar(u,x.cover?new URL(x.cover,location.href).href:'');n++}});
   aviso(n?'Descargando '+n+' pista(s)…':'No hay nada nuevo que se pueda descargar.');
  },
- bajado(ok){if(!ok)aviso('Una descarga falló. Revisa la conexión e inténtalo de nuevo.');A.pintar()},
+ bajado(ok,motivo){if(!ok)aviso('Una descarga falló: '+(motivo||'revisa la conexión'));A.pintar()},
  olvidar(ks){ks.forEach(k=>items[k]&&items[k].sources.forEach(f=>{const u=directa(f);if(u)NAT.borrar(u)}));A.pintar()},
  actual:()=>cola[idx],
  // ---------- Pantallas ----------
