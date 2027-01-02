@@ -254,17 +254,33 @@
  "stations": [
   {
    "id": "mye0yczqbd3b7",
-   "name": "Exa FM 93.3 Veracruz",
+   "name": "Exa 93.3 FM {Veracruz}",
    "logo": "https://cdn-profiles.tunein.com/s90984/images/logod.png?t=637460020780000000",
    "genre": "Pop Latino",
    "country": "Mexico",
    "desc": "",
    "added": 1798870339142,
-   "updated": 1798870526602,
+   "updated": 1798871595353,
    "sources": [
     {
      "label": "",
      "url": "https://18303.live.streamtheworld.com/XHPSFM_SC"
+    }
+   ]
+  },
+  {
+   "id": "mye1ovremfp97",
+   "name": "Los 40 100.4FM",
+   "logo": "https://cdn.instant.audio/images/logos/radios-com-co/los-40-urban-bogota.png",
+   "genre": "Urbana",
+   "country": "Colombia",
+   "desc": "",
+   "added": 1798871576522,
+   "updated": 1798871576522,
+   "sources": [
+    {
+     "label": "",
+     "url": "https://24253.live.streamtheworld.com/LOS40_COLOMBIA_SC"
     }
    ]
   }
