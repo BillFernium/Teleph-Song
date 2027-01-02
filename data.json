@@ -126,6 +126,129 @@
      ]
     }
    ]
+  },
+  {
+   "id": "mye1epo7a5rng",
+   "title": "Aquel que había muerto",
+   "artist": "Vico C",
+   "year": 1998,
+   "cover": "https://coverartarchive.org/release-group/455cce0a-f825-3e76-89b2-65036d3e7351/front-500",
+   "genre": "",
+   "desc": "",
+   "added": 1798871102071,
+   "updated": 1798871102071,
+   "tracks": [
+    {
+     "id": "mye1epo7vi6sp",
+     "n": 1,
+     "title": "Aquel Que Habia Muerto",
+     "sources": [
+      {
+       "label": "Principal",
+       "url": "https://files.catbox.moe/ezammz.flac"
+      }
+     ]
+    },
+    {
+     "id": "mye1epo7ppodx",
+     "n": 2,
+     "title": "Calla",
+     "sources": [
+      {
+       "label": "Principal",
+       "url": "https://files.catbox.moe/7vdqho.flac"
+      }
+     ]
+    },
+    {
+     "id": "mye1epo7xktz5",
+     "n": 3,
+     "title": "Quieren",
+     "sources": [
+      {
+       "label": "Principal",
+       "url": "https://files.catbox.moe/t3ds30.flac"
+      }
+     ]
+    },
+    {
+     "id": "mye1epo7g6b7g",
+     "n": 4,
+     "title": "Donde Comienzan La Guerras",
+     "sources": [
+      {
+       "label": "Principal",
+       "url": "https://files.catbox.moe/t5xya0.flac"
+      }
+     ]
+    },
+    {
+     "id": "mye1epo7962iy",
+     "n": 5,
+     "title": "Careta",
+     "sources": [
+      {
+       "label": "Principal",
+       "url": "https://files.catbox.moe/mls7pw.flac"
+      }
+     ]
+    },
+    {
+     "id": "mye1epo7g5apn",
+     "n": 6,
+     "title": "La Recta Final - Nueva Version",
+     "sources": [
+      {
+       "label": "Principal",
+       "url": "https://files.catbox.moe/pv9fzu.flac"
+      }
+     ]
+    },
+    {
+     "id": "mye1epo7teneg",
+     "n": 7,
+     "title": "Dandote Vida",
+     "sources": [
+      {
+       "label": "Principal",
+       "url": "https://files.catbox.moe/y001ov.flac"
+      }
+     ]
+    },
+    {
+     "id": "mye1epo73xn3v",
+     "n": 8,
+     "title": "Explosion AKA X-Plosion",
+     "sources": [
+      {
+       "label": "Principal",
+       "url": "https://files.catbox.moe/9rdvks.flac"
+      }
+     ]
+    },
+    {
+     "id": "mye1epo79qeo6",
+     "n": 9,
+     "title": "Tony Presidio",
+     "sources": [
+      {
+       "label": "Principal",
+       "url": "https://files.catbox.moe/ab5bsi.flac"
+      }
+     ]
+    },
+    {
+     "id": "mye1epo7ifg2z",
+     "n": 10,
+     "title": "Aquel Que Habia Muerto - Radio Edit",
+     "sources": [
+      {
+       "label": "Principal",
+       "url": "https://files.catbox.moe/akns1t.flac"
+      }
+     ]
+    }
+   ]
   }
  ],
  "stations": [
